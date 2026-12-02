@@ -1,0 +1,365 @@
+<title>Flight Arcade Crew Mockup</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday arcade: the existing Flight Arcade night airport, extended
+   IDEA the login token is a boarding pass; roles are crew lanyards; each role unlocks another airport area
+   PICTURE the live app frame at the top, switchable between GUEST / CUSTOMER / AGENT / ADMIN
+   COLOUR night #0f1317 ground, sign yellow #ffcc00, ok green, warn orange, bad red (same tokens as src/index.css)
+   TYPE Press Start 2P for signs + VT323 for text
+   LAYOUT laptop: intro strip, full-width app frame, then a 2-column storyboard of new screens; phone: one column */
+:root{color-scheme:dark;--bg:#0f1317;--panel:#181e25;--panel-2:#212933;--line:#333e4b;--text:#ece9df;--muted:#a3adb8;--accent:#ffcc00;--ink:#111;--ok:#67d873;--warn:#ffab4d;--bad:#ff6b6b;--tarmac:#3b4047;--paper:#f3ecd6;--paper-ink:#1d1a12;--pixel:'Press Start 2P',monospace;--body:'VT323',ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:20px/1.25 var(--body);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--pixel);font-weight:400;margin:0;line-height:1.5}
+p{margin:0}
+code{color:var(--accent);font-family:var(--body)}
+.band{padding-block:24px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.muted{color:var(--muted)}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.sprite{display:block;image-rendering:pixelated}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.intro{background:#000;border-bottom:4px solid var(--accent)}
+.intro .wrap{display:grid;gap:12px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end}
+.intro h1{font-size:clamp(16px,2.2vw,24px);color:var(--accent)}
+.intro p{max-width:62ch}
+.changes{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.changes li{display:flex;gap:10px}
+.changes b{font-family:var(--pixel);font-size:9px;font-weight:400;min-width:7.5em;padding-top:5px;color:var(--accent)}
+/* role switcher */
+.switch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.switch span{color:var(--muted)}
+.switch button{min-height:40px;padding:0 12px;background:var(--panel-2);border:2px solid var(--line);font-family:var(--pixel);font-size:10px;cursor:pointer}
+.switch button[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+/* app frame */
+.frame{border:4px solid #000;box-shadow:8px 8px 0 #000;background:var(--bg)}
+.topbar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;padding:12px 16px;background:#000;border-bottom:4px solid var(--accent)}
+.brand{display:flex;gap:10px;align-items:center}
+.brand-mark{display:grid;place-items:center;width:40px;height:40px;background:var(--accent);color:var(--ink);font-size:24px}
+.brand h2{font-size:13px}
+.signs{display:flex;flex-wrap:wrap;gap:6px}
+.sign{display:flex;flex-direction:column;gap:2px;min-height:46px;padding:6px 10px;background:#000;color:var(--accent);border:3px solid var(--accent);font-family:var(--pixel);font-size:10px;cursor:pointer;text-align:left}
+.sign small{font-family:var(--body);font-size:15px;color:var(--muted)}
+.sign[aria-pressed=true]{background:var(--accent);color:var(--ink)}
+.sign[aria-pressed=true] small{color:#3a3200}
+.sign.locked{border-style:dashed;color:#6d6330;border-color:#6d6330;cursor:not-allowed}
+.sign.locked small{color:#6d6330}
+.badge{display:flex;align-items:center;gap:10px;padding:4px 10px 4px 4px;background:var(--paper);color:var(--paper-ink);border:3px solid #000;box-shadow:3px 3px 0 var(--accent)}
+.badge .who{display:grid;line-height:1}
+.badge .name{font-family:var(--pixel);font-size:10px}
+.role{display:inline-block;font-family:var(--pixel);font-size:8px;padding:3px 5px;color:#fff;margin-top:4px;width:max-content}
+.role.CUSTOMER{background:#2e7d4f}.role.AGENT{background:#1d5fb8}.role.ADMIN{background:#b8262f}
+.badge .timer{font-size:17px;color:#5a5340}
+.badge button,.desk-btn{min-height:36px;padding:0 10px;border:2px solid #000;background:#fff;cursor:pointer;font-family:var(--pixel);font-size:9px;color:var(--paper-ink)}
+.desk-btn{background:var(--accent);min-height:46px;padding:0 14px;font-size:10px}
+.connection{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;background:var(--panel);border-bottom:2px solid var(--line);font-size:18px}
+.connection .url{flex:1 1 260px;padding:6px 10px;background:var(--bg);border:2px solid var(--line);overflow-wrap:anywhere}
+.dot{display:inline-block;width:10px;height:10px;background:var(--ok);margin-right:6px}
+.stage{padding:16px}
+.view-head{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin-bottom:12px}
+.view-head h3{font-size:13px;color:var(--accent)}
+.tarmac{background:repeating-linear-gradient(90deg,transparent 0 63px,rgba(0,0,0,.12) 63px 64px),repeating-linear-gradient(0deg,transparent 0 63px,rgba(0,0,0,.12) 63px 64px),var(--tarmac);border:4px solid #000}
+.wall{height:28px;background:repeating-linear-gradient(90deg,#6fa8c9 0 20px,#2a3440 20px 28px);border-bottom:6px solid #20262e}
+.stands{list-style:none;margin:0;padding:20px 12px;display:grid;gap:28px 12px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.stand{display:grid;justify-items:center;gap:6px}
+.gate{display:flex;gap:8px;padding:3px 8px;background:#000;border:2px solid var(--accent);font-family:var(--pixel);font-size:9px;color:var(--accent)}
+.gate b{color:var(--text);font-weight:400}
+.info{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 10px;padding:2px 8px;background:rgba(15,19,23,.85);font-size:18px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.mini{min-height:36px;padding:0 10px;background:var(--panel-2);border:2px solid var(--line);font-family:var(--pixel);font-size:8px;cursor:pointer}
+.mini.go{background:var(--accent);color:var(--ink);border-color:#000}
+.mini.danger{color:var(--bad);border-color:var(--bad);background:transparent}
+.mini.ghost{background:transparent;color:var(--muted);border-style:dashed}
+.newstand{display:grid;place-items:center;gap:8px;min-height:180px;border:3px dashed var(--accent);color:var(--accent);background:rgba(0,0,0,.25);font-family:var(--pixel);font-size:10px;text-align:center;padding:12px;cursor:pointer}
+.newstand big{font-size:28px}
+.radio{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 16px;background:#000;border-top:2px solid var(--line);font-size:18px}
+.radio b{font-family:var(--pixel);font-size:9px;color:var(--accent);font-weight:400;padding-top:4px}
+.lock{color:var(--ok)}
+/* storyboard */
+.story h2{font-size:14px;color:var(--accent);margin-bottom:6px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--panel);border:4px solid var(--accent);box-shadow:6px 6px 0 #000;padding:16px;display:grid;gap:12px;align-content:start}
+.card.err{border-color:var(--bad)}
+.card h3{font-size:11px}
+.eyebrow{font-family:var(--pixel);font-size:8px;color:var(--accent)}
+.note{font-size:17px;color:var(--muted);border-top:2px dashed var(--line);padding-top:8px}
+.tabs{display:flex;gap:0}
+.tabs span{flex:1;text-align:center;padding:8px;font-family:var(--pixel);font-size:9px;border:2px solid var(--line);color:var(--muted)}
+.tabs span.on{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+.field{display:grid;gap:2px}
+.field label{color:var(--muted);font-size:18px}
+.field .in{min-height:42px;padding:8px 10px;background:var(--bg);border:2px solid var(--line);font-size:20px}
+.field .in.focus{border-color:var(--accent)}
+.field small{font-size:16px;color:var(--muted)}
+.field small.bad{color:var(--bad)}
+.two{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.btn{min-height:44px;padding:0 14px;background:var(--panel-2);border:2px solid var(--line);cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--ink);border-color:var(--accent);font-family:var(--pixel);font-size:10px}
+.btn.danger{background:var(--bad);color:#000;border-color:var(--bad);font-family:var(--pixel);font-size:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* boarding pass */
+.pass{display:grid;grid-template-columns:minmax(0,1fr) 96px;background:var(--paper);color:var(--paper-ink);border:3px solid #000;position:relative}
+.pass-main{padding:10px 12px;display:grid;gap:6px;border-right:3px dashed #b4aa8c}
+.pass-top{display:flex;justify-content:space-between;gap:8px;font-family:var(--pixel);font-size:8px;padding:6px 8px;color:#fff;margin:-10px -12px 0}
+.pass-route{font-family:var(--pixel);font-size:18px;display:flex;align-items:center;gap:10px}
+.pass-route i{font-style:normal;font-size:12px;color:#7a715a}
+.pass dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 8px;margin:0}
+.pass dt{font-size:14px;color:#7a715a}
+.pass dd{margin:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stub{display:grid;place-items:center;gap:6px;padding:8px 4px;text-align:center}
+.barcode{width:60px;height:34px;background:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 4px,#000 4px 7px,transparent 7px 8px,#000 8px 9px,transparent 9px 12px)}
+.stamp{font-family:var(--pixel);font-size:8px;color:#1f8a3a;border:3px solid #1f8a3a;padding:4px;transform:rotate(-8deg)}
+.stub .mini{font-size:7px;padding:0 6px;background:var(--accent);color:var(--ink);border-color:#000}
+.bags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.step{display:flex;border:2px solid #000}
+.step button{width:36px;height:36px;border:0;background:#fff;cursor:pointer;font-family:var(--pixel);font-size:12px;color:var(--paper-ink)}
+.step span{display:grid;place-items:center;width:40px;background:#000;color:var(--accent);font-family:var(--pixel);font-size:12px}
+.bagrow{display:flex;gap:4px;align-items:flex-end}
+.cabin{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;min-height:56px;padding:8px;background:#e9e4d4;border:4px solid;border-radius:0 26px 26px 0}
+.seat-new{outline:3px dashed var(--accent);outline-offset:2px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:19px}
+th{text-align:left;font-family:var(--pixel);font-size:8px;font-weight:400;color:var(--muted);padding:6px;border-bottom:2px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td select{min-height:36px;background:var(--bg);border:2px solid var(--line);padding:0 6px}
+.you{font-family:var(--pixel);font-size:7px;color:var(--accent);border:2px solid var(--accent);padding:2px 4px;margin-left:6px}
+.confirm{display:grid;gap:8px;padding:10px;border:3px solid var(--bad);background:#2a1416}
+.sign-big{display:grid;gap:8px;justify-items:start;padding:12px;background:#000;border:3px solid currentColor}
+.sign-big b{font-family:var(--pixel);font-size:12px;font-weight:400}
+.toast{display:flex;gap:10px;align-items:center;padding:8px 10px;background:#000;border:2px solid var(--ok);color:var(--ok);font-size:18px}
+.plan{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));list-style:none;padding:0;margin:0}
+.plan li{background:var(--panel);border:2px solid var(--line);padding:10px;display:grid;gap:4px;align-content:start}
+.plan b{font-family:var(--pixel);font-size:9px;font-weight:400;color:var(--accent)}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.intro .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.two{grid-template-columns:minmax(0,1fr)}.pass{grid-template-columns:minmax(0,1fr) 78px}.pass dl{grid-template-columns:repeat(2,minmax(0,1fr))}.badge .timer{display:none}.stage{padding:10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+
+<header class="band intro">
+  <div class="wrap">
+    <div style="display:grid;gap:10px">
+      <h1>CREW &amp; BOARDING PASSES</h1>
+      <p>Mockup of Flight Arcade on the <code>develop</code> API of flightservices. Logging in prints a boarding pass (the JWT). Your role is your lanyard, and each role opens another area of the airport. Use the switch below to see the app as each role.</p>
+    </div>
+    <ul class="changes" aria-label="What changed in the API">
+      <li><b>LOGIN</b><span><code>POST /auth/register</code>, <code>/auth/login</code> return a 1-hour bearer token</span></li>
+      <li><b>ROLES</b><span>CUSTOMER &lt; AGENT &lt; ADMIN, written into the token</span></li>
+      <li><b>OWNERSHIP</b><span>customers only see their own reservations</span></li>
+      <li><b>LOCKED</b><span><code>/passengers</code> needs AGENT, flight edits need ADMIN</span></li>
+      <li><b>ADMIN</b><span><code>/admin/users</code> lists users and changes roles</span></li>
+    </ul>
+  </div>
+</header>
+
+<section class="band" aria-labelledby="live-title">
+  <div class="wrap">
+    <div class="switch" role="group" aria-label="View the app as">
+      <span id="live-title">View as:</span>
+      <button data-role="GUEST">GUEST</button>
+      <button data-role="CUSTOMER" aria-pressed="true">CUSTOMER</button>
+      <button data-role="AGENT">AGENT</button>
+      <button data-role="ADMIN">ADMIN</button>
+    </div>
+    <div class="frame">
+      <div class="topbar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">✈</span><h2>FLIGHTSERVICES</h2></div>
+        <nav class="signs" id="signs" aria-label="Airport areas"></nav>
+        <div id="badge"></div>
+      </div>
+      <div class="connection"><span class="muted">API</span><span class="url">http://ec2-…compute.amazonaws.com:8080/flightservices</span><span><span class="dot"></span>LIVE</span></div>
+      <div class="stage">
+        <div class="view-head"><h3>APRON</h3><p class="muted" id="apron-note"></p></div>
+        <div class="tarmac"><div class="wall"></div><ul class="stands" id="stands"></ul></div>
+      </div>
+      <div class="radio" id="radio"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band story" aria-labelledby="story-title">
+  <div class="wrap" style="display:grid;gap:16px">
+    <div>
+      <h2 id="story-title">NEW SCREENS</h2>
+      <p class="muted">Each card is one modal or view, in the same style as the existing manifest window.</p>
+    </div>
+    <div class="grid">
+
+      <article class="card" aria-label="Check-in desk login">
+        <p class="eyebrow">CHECK-IN DESK · POST /auth/login</p>
+        <div class="tabs"><span class="on">LOG IN</span><span>NEW ACCOUNT</span></div>
+        <div class="field"><label>Username</label><div class="in">lerato</div></div>
+        <div class="field"><label>Password</label><div class="in focus">••••••••••••</div><small>8 to 72 characters</small></div>
+        <div class="row"><button class="btn primary">PRINT BOARDING PASS</button><span class="muted">Guests can still browse flights.</span></div>
+        <div class="pass" id="login-pass"></div>
+        <p class="note">On success the token comes out as a boarding pass with the username, role and time left. NEW ACCOUNT posts to <code>/auth/register</code>, then logs in. A wrong password shows one message, "Invalid username or password", as the API does. The token stays in memory and sessionStorage only. Over plain http the desk shows a small "not encrypted" warning.</p>
+      </article>
+
+      <article class="card" aria-label="Book a seat">
+        <p class="eyebrow">BOOK A SEAT · POST /reservations</p>
+        <div class="row" id="book-head"></div>
+        <div class="cabin" id="book-cabin" style="border-color:#e8711a"></div>
+        <div class="two">
+          <div class="field"><label>First name *</label><div class="in">Sipho</div></div>
+          <div class="field"><label>Last name *</label><div class="in">Ndlovu</div></div>
+          <div class="field"><label>Email</label><div class="in">sipho.ndlovu@example.com</div></div>
+          <div class="field"><label>Phone</label><div class="in focus">08355501234</div><small class="bad">phone: at most 10 characters</small></div>
+        </div>
+        <div class="row"><button class="btn primary">BOOK SEAT</button><span class="muted">No card details: the API doesn't take payment.</span></div>
+        <p class="note">Opens from the BOOK button on a stand, or from the manifest. The booked passenger walks into the cabin row (blinking seat). Validation messages come from the API's <code>message</code> field and sit under the field they name.</p>
+      </article>
+
+      <article class="card" aria-label="My trips">
+        <p class="eyebrow">MY TRIPS · GET /reservations (own only)</p>
+        <div id="trips" style="display:grid;gap:12px"></div>
+        <div class="toast">✔ PUT /reservations/7 · checked in, 2 bags</div>
+        <p class="note">New area for customers. Each reservation is a boarding pass. The stub holds CHECK IN, and the bag stepper sends <code>{"numberOfBags": n}</code>. Bags show up on the Terminal belt once checked in, as they do now.</p>
+      </article>
+
+      <article class="card" aria-label="Agent cancels a reservation">
+        <p class="eyebrow">TERMINAL · AGENT · DELETE /reservations/{id}</p>
+        <div class="row" id="pax-row"></div>
+        <div class="confirm">
+          <b class="bad" style="font-family:var(--pixel);font-size:10px;font-weight:400">CANCEL RESERVATION #4?</b>
+          <span>Naledi Khumalo comes off FA211 (JNB → CPT). This can't be undone.</span>
+          <div class="row"><button class="btn danger">CANCEL IT</button><button class="btn">Keep</button></div>
+        </div>
+        <p class="note">Agents see every reservation and get CANCEL in the passenger window. DELETE PASSENGER only appears for admins. The confirmation sits inside the window, not in a browser pop-up.</p>
+      </article>
+
+      <article class="card" aria-label="Hangar flight editor">
+        <p class="eyebrow">HANGAR · ADMIN · POST / PUT / DELETE /flights</p>
+        <div class="row" id="hangar-plane"></div>
+        <div class="two">
+          <div class="field"><label>Flight number</label><div class="in">FA215</div></div>
+          <div class="field"><label>Airline</label><div class="in">FlySafair</div></div>
+          <div class="field"><label>From</label><div class="in">JNB</div></div>
+          <div class="field"><label>To</label><div class="in focus">PLZ</div></div>
+          <div class="field"><label>Date</label><div class="in">2026-12-08</div></div>
+          <div class="field"><label>ETD</label><div class="in">13:40</div></div>
+        </div>
+        <div class="row"><button class="btn primary">SAVE FLIGHT</button><button class="btn">Scrap aircraft</button></div>
+        <div class="sign-big warn"><b>409 · STILL HAS PASSENGERS</b><span>Flight 1 has 2 reservations. Cancel them first, then scrap it.</span></div>
+        <p class="note">The plane preview repaints live as you type the airline (livery colour) and tail number. The "+ NEW AIRCRAFT" stand on the apron opens this window empty; the wrench on a stand opens it filled in.</p>
+      </article>
+
+      <article class="card" aria-label="Crew roster">
+        <p class="eyebrow">CONTROL TOWER · ADMIN · /admin/users</p>
+        <div class="tbl"><table>
+          <thead><tr><th>#</th><th>Username</th><th>Role</th></tr></thead>
+          <tbody id="roster"></tbody>
+        </table></div>
+        <div class="toast">✔ sipho is now AGENT · they'll get it at their next login</div>
+        <p class="note">Changing a role sends <code>PUT /admin/users/{username}/role</code>. Your own row is locked because the API refuses it, so there's always one admin left. The toast explains that the new role only appears after that user logs in again.</p>
+      </article>
+
+      <article class="card err" aria-label="Expired pass">
+        <p class="eyebrow" style="color:var(--bad)">401 · TOKEN EXPIRED</p>
+        <div class="sign-big bad"><b>BOARDING PASS EXPIRED</b><span>Passes last 1 hour. Log in again to carry on; you'll stay on this screen.</span><button class="btn primary">BACK TO CHECK-IN DESK</button></div>
+        <p class="note">Any 401 clears the token and reopens the desk. The badge timer turns orange in the last 5 minutes.</p>
+      </article>
+
+      <article class="card err" aria-label="Crew only">
+        <p class="eyebrow" style="color:var(--bad)">403 · ROLE TOO LOW</p>
+        <div class="sign-big warn"><b>⛔ CREW ONLY BEYOND THIS POINT</b><span>Your lanyard says <span class="role CUSTOMER">CUSTOMER</span>; this area needs <span class="role AGENT">AGENT</span>. Ask an admin to change your role.</span></div>
+        <p class="note">Normally you never see this: locked areas show as dashed signs with the role they need. It only appears if a role is changed while you're logged in.</p>
+      </article>
+    </div>
+
+    <div>
+      <h2>BUILD ORDER</h2>
+      <ul class="plan">
+        <li><b>1 · API CLIENT</b><span>Bearer token on every call, POST/PUT/DELETE helpers, 401 and 403 handling. Load only what the role may read.</span></li>
+        <li><b>2 · CHECK-IN DESK</b><span>Login and register, crew badge, token timer, log out.</span></li>
+        <li><b>3 · BOOK + MY TRIPS</b><span>Booking form, boarding passes, check-in and bags.</span></li>
+        <li><b>4 · STAFF</b><span>Agent cancel, admin hangar, crew roster.</span></li>
+        <li><b>5 · MOCK API</b><span><code>npm run mock</code> learns login, roles and writes, so all of it works without EC2.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const BODY='#eef0f2',SHADE='#b9bec6',GLASS='#1d2b3a',DARK='#22252b',ENGINE='#8b929c';
+function plane(livery,tail,scale){
+  const r=[[6,0,5,1,livery],[5,1,7,1,livery],[4,2,9,2,livery],[3,4,11,2,livery],[2,6,13,3,livery],[1,9,15,2,livery],
+  [1,11,55,6,BODY],[0,11,1,3,BODY],[56,12,3,5,BODY],[59,13,2,4,BODY],[61,14,2,2,BODY],
+  [1,15,60,1,livery],[3,17,53,1,SHADE],[56,17,4,1,SHADE],[57,13,3,1,GLASS],[60,14,1,1,GLASS],
+  [53,12,1,4,SHADE],[0,10,8,1,SHADE],[24,17,18,2,SHADE],[27,19,10,3,ENGINE],[37,19,1,3,DARK],[27,21,10,1,'#6c727b'],
+  [14,18,1,4,DARK],[13,22,3,3,DARK],[51,18,1,4,DARK],[50,22,3,3,DARK]];
+  for(let x=17;x<=50;x+=3)r.push([x,13,1,1,GLASS]);
+  const t=String(tail),fs=t.length>2?3.4:4.6;
+  return `<svg class="sprite" viewBox="0 0 64 26" width="${64*scale}" height="${26*scale}" shape-rendering="crispEdges" aria-hidden="true">${r.map(([x,y,w,h,f])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`).join('')}<rect x="8" y="0" width="1" height="1" fill="#ff3b30"/><text x="8" y="8.6" text-anchor="middle" font-family="Press Start 2P,monospace" font-size="${fs}" fill="#fff">${t}</text></svg>`;
+}
+function person(skin,shirt,hair,scale,cls){
+  const r=[[2,0,4,2,hair],[2,2,4,3,skin],[1,5,6,4,shirt],[0,5,1,3,skin],[7,5,1,3,skin],[2,9,1,3,'#2b2f3a'],[5,9,1,3,'#2b2f3a']];
+  return `<svg class="sprite ${cls||''}" viewBox="0 0 8 12" width="${8*scale}" height="${12*scale}" shape-rendering="crispEdges" aria-hidden="true">${r.map(([x,y,w,h,f])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`).join('')}</svg>`;
+}
+function bag(c){return `<svg class="sprite" viewBox="0 0 8 6" width="28" height="21" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="0" width="2" height="1" fill="#222"/><rect x="0" y="1" width="8" height="5" fill="${c}"/><rect x="0" y="5" width="8" height="1" fill="rgba(0,0,0,.3)"/></svg>`}
+const LIV={'South African Airways':'#0a4a8f','FlySafair':'#e8711a','Airlink':'#6b2c91','CemAir':'#1f8a8a'};
+const FLIGHTS=[
+  {id:1,no:'SA301',air:'South African Airways',from:'JNB',to:'CPT',t:'06:00',pax:2,mine:false},
+  {id:4,no:'FA211',air:'FlySafair',from:'JNB',to:'CPT',t:'07:15',pax:1,mine:true},
+  {id:5,no:'4Z851',air:'Airlink',from:'CPT',to:'PLZ',t:'10:45',pax:0,mine:false},
+  {id:9,no:'5Z702',air:'CemAir',from:'JNB',to:'BFN',t:'09:50',pax:1,mine:false}];
+const USER={CUSTOMER:'lerato',AGENT:'thabo',ADMIN:'naledi'};
+const RANK={GUEST:0,CUSTOMER:1,AGENT:2,ADMIN:3};
+const AREAS=[['APRON','GET /flights',0],['MY TRIPS','your bookings',1],['TERMINAL','GET /passengers',2],['TOWER','/admin/users',3]];
+const NEED=['GUEST','CUSTOMER','AGENT','ADMIN'];
+const $=id=>document.getElementById(id);
+function render(role){
+  const k=RANK[role];
+  document.querySelectorAll('.switch button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===role));
+  $('signs').innerHTML=AREAS.map(([n,s,need],i)=>{
+    if(role==='GUEST'&&need===1)return '';
+    const lock=k<need;
+    return `<button class="sign${lock?' locked':''}" ${i===0?'aria-pressed="true"':''} ${lock?'aria-disabled="true"':''}><span>${lock?'🔒 ':''}${n}</span><small>${lock?NEED[need]+' and up':s}</small></button>`;
+  }).join('');
+  $('badge').innerHTML=role==='GUEST'
+    ?`<button class="desk-btn">CHECK-IN DESK</button>`
+    :`<div class="badge">${person('#c68642','#ffcc00','#2a1a10',3)}<div class="who"><span class="name">${USER[role]}</span><span class="role ${role}">${role}</span></div><span class="timer">pass 54:12</span><button>LOG OUT</button></div>`;
+  $('apron-note').innerHTML=role==='GUEST'
+    ?'Anyone can browse flights. Log in at the check-in desk to book a seat.'
+    :role==='CUSTOMER'?'Gold tail marker = a flight you are booked on. Passenger counts are hidden: they need AGENT.'
+    :role==='AGENT'?'Every reservation is visible. Select an aircraft for the full manifest.'
+    :'Hangar is open: add an aircraft, or use the wrench to edit or scrap one.';
+  $('stands').innerHTML=FLIGHTS.map((f,i)=>{
+    const acts=role==='GUEST'?`<button class="mini ghost">LOG IN TO BOOK</button>`
+      :`<button class="mini go">BOOK</button>${role==='ADMIN'?'<button class="mini">🔧 EDIT</button>':''}`;
+    const pax=k>=2?`<span class="${f.pax?'ok':'muted'}">${f.pax} PAX</span>`:(f.mine&&k===1?'<span class="ok">★ YOUR SEAT</span>':'');
+    return `<li class="stand"><div class="gate">GATE 0${i+1} <b>${f.no}</b></div>${plane(LIV[f.air],f.id,3)}<div class="info"><b>${f.from} → ${f.to}</b><span>${f.t}</span>${pax}</div><div class="acts">${acts}</div></li>`;
+  }).join('')+(role==='ADMIN'?`<li class="newstand"><big>+</big>NEW AIRCRAFT<span class="muted" style="font-family:var(--body);font-size:17px">POST /flights</span></li>`:'');
+  const calls=role==='GUEST'?[['GET','/flights','200']]
+    :role==='CUSTOMER'?[['GET','/flights','200'],['GET','/reservations','200 · 1 own']]
+    :role==='AGENT'?[['GET','/flights','200'],['GET','/reservations','200'],['GET','/passengers','200']]
+    :[['GET','/flights','200'],['GET','/reservations','200'],['GET','/passengers','200'],['GET','/admin/users','200']];
+  $('radio').innerHTML='<b>RADIO LOG</b>'+calls.map(([m,p,s])=>`<span>${role==='GUEST'?'':'<span class="lock" title="Sent with Authorization: Bearer token">🔑</span> '}${m} ${p} <span class="ok">${s}</span></span>`).join('');
+}
+document.querySelectorAll('.switch button').forEach(b=>b.addEventListener('click',()=>render(b.dataset.role)));
+render('CUSTOMER');
+
+function pass(o){
+  return `<div class="pass-main"><div class="pass-top" style="background:${o.c}"><span>${o.head}</span><span>${o.right}</span></div>
+  <div class="pass-route">${o.from}<i>✈</i>${o.to}</div>
+  <dl>${o.kv.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${o.extra||''}</div>
+  <div class="stub">${o.stub}<div class="barcode"></div></div>`;
+}
+$('login-pass').innerHTML=pass({c:'#2e7d4f',head:'BOARDING PASS',right:'JWT · BEARER',from:'YOU',to:'API',kv:[['Passenger','lerato'],['Role','CUSTOMER'],['Valid for','60 min']],stub:'<span class="role CUSTOMER">CUSTOMER</span>'});
+$('book-head').innerHTML=`<div style="background:var(--tarmac);padding:6px;border:2px solid #000">${plane('#e8711a',4,2)}</div><div><b style="font-family:var(--pixel);font-size:11px;font-weight:400">FA211</b><p>JNB → CPT · 2026-12-05 07:15</p></div>`;
+$('book-cabin').innerHTML=person('#8d5524','#2c4fa3','#111',3)+person('#f1c27d','#c8323a','#6b3e1e',3)+person('#c68642','#67d873','#111',3,'seat-new');
+const bagC=['#c8323a','#2c4fa3'];
+$('trips').innerHTML=`<div class="pass">${pass({c:'#e8711a',head:'FLYSAFAIR · FA211',right:'RES #7',from:'JNB',to:'CPT',kv:[['Passenger','Sipho Ndlovu'],['Date','05 Dec'],['ETD','07:15']],
+  extra:`<div class="bags"><span>Bags</span><div class="step"><button aria-label="One less bag">−</button><span>2</span><button aria-label="One more bag">+</button></div><div class="bagrow">${bagC.map(bag).join('')}</div></div>`,stub:'<span class="stamp">CHECKED IN</span>'})}</div>
+<div class="pass">${pass({c:'#0a4a8f',head:'SAA · SA303',right:'RES #8',from:'JNB',to:'CPT',kv:[['Passenger','Lerato Mokoena'],['Date','05 Dec'],['ETD','08:00']],
+  extra:`<div class="bags"><span>Bags</span><div class="step"><button aria-label="One less bag">−</button><span>0</span><button aria-label="One more bag">+</button></div></div>`,stub:'<button class="mini">CHECK IN</button>'})}</div>`;
+$('pax-row').innerHTML=`<div style="padding:10px;background:#232a33;border:2px solid #000">${person('#c68642','#9b1d32','#111',5)}</div><div><b style="font-family:var(--pixel);font-size:11px;font-weight:400">NALEDI KHUMALO</b><p class="muted">Res #4 · FA211 · not checked in</p><div class="row" style="margin-top:6px"><button class="mini danger">CANCEL RESERVATION</button></div></div>`;
+$('hangar-plane').innerHTML=`<div style="background:var(--tarmac);padding:8px;border:2px solid #000">${plane('#e8711a',11,3)}</div><span class="muted">Preview: FlySafair livery, tail 11</span>`;
+const users=[[1,'naledi','ADMIN',true],[2,'thabo','AGENT'],[3,'lerato','CUSTOMER'],[4,'sipho','AGENT']];
+$('roster').innerHTML=users.map(([id,u,r,me])=>`<tr><td>${id}</td><td>${u}${me?'<span class="you">YOU</span>':''}</td><td>${me?`<span class="role ${r}">${r}</span> <span class="muted">locked</span>`:`<select aria-label="Role for ${u}">${['CUSTOMER','AGENT','ADMIN'].map(x=>`<option${x===r?' selected':''}>${x}</option>`).join('')}</select>`}</td></tr>`).join('');
+}
+</script>

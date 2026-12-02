@@ -60,15 +60,40 @@ Keep `/flightservices` on the end – it's `server.servlet.context-path` in `app
 The address is remembered in the browser. To set a default instead, copy `.env.example` to
 `.env.local` and edit `VITE_API_BASE`.
 
+### Logging in
+
+The API (flightservices `develop` and later) needs a login for everything except flights.
+Press **CHECK-IN DESK** to log in or create an account. Logging in prints a *boarding pass*:
+the token, shown on your badge with the time it has left (1 hour). What you see depends on
+your role:
+
+| Role | Can do |
+|---|---|
+| Guest (not logged in) | Browse the apron (flights only) |
+| CUSTOMER | **BOOK** a seat on any plane; **MY TRIPS** shows your boarding passes, where you check in and set bags. A ★ on the apron marks flights you're on |
+| AGENT | Everything above for **all** reservations (**BOOKINGS**), the **TERMINAL** (`GET /passengers`), and cancelling reservations |
+| ADMIN | Everything above, plus the **hangar** on the apron (+ NEW AIRCRAFT, EDIT, scrap), deleting passengers, and the **TOWER**, where you change other users' roles |
+
+Areas your role can't open show as dashed, locked signs. A role change only takes effect when
+that user logs in again (the role is written into the token).
+
+The token is kept in `sessionStorage`, so it's gone when the tab closes. When it expires, or the
+API rejects it, you're logged out and the desk opens again.
+
 **No EC2 running?** Either press *Use sample data* on the error screen (clearly labelled as
-sample data), or run a read-only mock of the API with the same rows (South African airlines and
+sample data), or run a mock of the API with the same rows (South African airlines and
 domestic routes – SAA, FlySafair, Airlink, CemAir between JNB, CPT, DUR, PLZ, GRJ, BFN and ELS):
 
 ```powershell
 npm run mock      # serves http://localhost:8080/flightservices
 ```
 
-CORS already works: every controller in flightservices has `@CrossOrigin`.
+The mock has the same logins and role rules as the real API. Demo accounts, all with the
+password `password123`: `naledi` (ADMIN), `thabo` (AGENT), `lerato` (CUSTOMER, owns one
+booking). New accounts work too, until the mock restarts. To try token expiry quickly, run
+`MOCK_TOKEN_TTL=30 npm run mock` (seconds).
+
+CORS already works: flightservices has one CORS policy for every endpoint.
 
 ## Deploy the frontend to S3 (static website)
 
