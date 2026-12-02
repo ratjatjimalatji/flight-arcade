@@ -44,4 +44,35 @@ export interface ApiLogEntry {
   status: number | 'ERR';
   ms: number;
   at: Date;
+  /** Sent with an Authorization: Bearer token. */
+  authed: boolean;
+}
+
+/** Each role can do everything the roles before it can (CUSTOMER < AGENT < ADMIN). */
+export type Role = 'CUSTOMER' | 'AGENT' | 'ADMIN';
+
+const RANK: Record<Role, number> = { CUSTOMER: 1, AGENT: 2, ADMIN: 3 };
+
+/** True when `session` (null = guest) has at least role `min`. Mirrors the API's role hierarchy. */
+export function hasRole(session: Session | null, min: Role): boolean {
+  return session != null && RANK[session.role] >= RANK[min];
+}
+
+/** POST /auth/login  →  TokenResponse */
+export interface TokenResponse {
+  accessToken: string;
+  tokenType: string;
+  /** Seconds until the token stops working. */
+  expiresIn: number;
+  username: string;
+  role: Role;
+}
+
+/** The logged-in user as the frontend keeps it: the "boarding pass". */
+export interface Session {
+  token: string;
+  username: string;
+  role: Role;
+  /** Epoch milliseconds. */
+  expiresAt: number;
 }

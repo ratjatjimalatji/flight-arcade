@@ -11,7 +11,7 @@ export function RadioLog({ entries }: { entries: ApiLogEntry[] }) {
         RADIO LOG {open ? '▾' : '▸'}
         {last && (
           <span className="radio-last">
-            {last.method} {last.path} <Status s={last.status} /> {last.ms}ms
+            <Key on={last.authed} />{last.method} {last.path} <Status s={last.status} /> {last.ms}ms
           </span>
         )}
         {!last && <span className="radio-last muted">no requests yet</span>}
@@ -21,7 +21,7 @@ export function RadioLog({ entries }: { entries: ApiLogEntry[] }) {
           {entries.map((e) => (
             <li key={e.id}>
               <span className="muted">{e.at.toLocaleTimeString()}</span>
-              <span>{e.method}</span>
+              <span><Key on={e.authed} />{e.method}</span>
               <span className="radio-path">{e.path}</span>
               <Status s={e.status} />
               <span className="muted">{e.ms}ms</span>
@@ -30,6 +30,17 @@ export function RadioLog({ entries }: { entries: ApiLogEntry[] }) {
         </ol>
       )}
     </footer>
+  );
+}
+
+/** Marks calls that carried the bearer token. */
+function Key({ on }: { on: boolean }) {
+  if (!on) return null;
+  return (
+    <span className="radio-key" title="Sent with Authorization: Bearer token">
+      <span aria-hidden="true">🔑</span>
+      <span className="sr-only">with token, </span>
+    </span>
   );
 }
 
