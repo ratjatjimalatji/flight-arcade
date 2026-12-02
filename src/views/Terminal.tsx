@@ -3,6 +3,10 @@ import type { AirportData, Passenger, Reservation } from '../types';
 import { BagSprite, PersonSprite } from '../sprites';
 import { bagColor, formatTime, fullName, lookFor } from '../look';
 import { Modal } from '../components/Modal';
+import { BoardingPass } from '../components/BoardingPass';
+import { deletePassenger } from '../api';
+import { useAction } from '../crew';
+import { hasRole } from '../types';
 
 interface Traveller {
   passenger: Passenger;
@@ -199,7 +203,7 @@ function PassengerDetail({ t }: { t: Traveller }) {
           ) : (
             <>
               <dt>Booking</dt>
-              <dd className="muted">No reservation — created via POST /passengers</dd>
+              <dd className="muted">No reservation (cancelled, or added with POST /passengers)</dd>
             </>
           )}
         </dl>
@@ -212,6 +216,45 @@ function PassengerDetail({ t }: { t: Traveller }) {
           )}
         </p>
       </div>
+      <StaffActions t={t} />
     </article>
+  );
+}
+
+/** AGENT: check in, bags and cancel on the pass. ADMIN: also delete the passenger. */
+function StaffActions({ t }: { t: Traveller }) {
+  const { run, busy, error, crew } = useAction();
+  const [confirming, setConfirming] = useState(false);
+  if (!crew) return null; // sample data: nothing to change
+  const admin = hasRole(crew.ctx.session, 'ADMIN');
+  const p = t.passenger;
+
+  return (
+    <div className="pax-actions">
+      {t.reservation && <BoardingPass reservation={t.reservation} />}
+      {admin && (
+        confirming ? (
+          <div className="confirm" role="alertdialog" aria-label={`Delete passenger ${fullName(p)}?`}>
+            <b>DELETE {fullName(p).toUpperCase()}?</b>
+            <span>
+              Passenger #{p.id}
+              {t.reservation ? ` and reservation #${t.reservation.id}` : ''} are removed for good.
+            </span>
+            {error && <span className="desk-error" role="alert">{error}</span>}
+            <div className="row">
+              <button className="btn danger" disabled={busy} onClick={() => run((ctx) => deletePassenger(ctx, p.id))}>
+                DELETE
+              </button>
+              <button className="btn" onClick={() => setConfirming(false)}>Keep</button>
+            </div>
+          </div>
+        ) : (
+          <div className="row">
+            <button className="mini danger" onClick={() => setConfirming(true)}>DELETE PASSENGER</button>
+            <span className="muted">ADMIN · DELETE /passengers/{p.id}</span>
+          </div>
+        )
+      )}
+    </div>
   );
 }
