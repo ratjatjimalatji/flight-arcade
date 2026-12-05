@@ -2,7 +2,14 @@ import type { Flight, Reservation } from '../types';
 import { PlaneSprite, SeatedSprite } from '../sprites';
 import { formatTime, fullName, liveryFor, lookFor } from '../look';
 
-export function Manifest({ flight, reservations }: { flight: Flight; reservations: Reservation[] }) {
+/** Which reservations the user could read: everyone's, only their own, or none (guest). */
+export type Scope = 'all' | 'own' | 'none';
+
+export function Manifest({ flight, reservations, scope }: {
+  flight: Flight;
+  reservations: Reservation[];
+  scope: Scope;
+}) {
   const livery = liveryFor(flight.operatingAirlines);
   const onBoard = reservations.filter((r) => r.passenger);
 
@@ -34,9 +41,16 @@ export function Manifest({ flight, reservations }: { flight: Flight; reservation
         )}
       </div>
 
-      {onBoard.length === 0 ? (
+      {scope === 'none' ? (
         <div className="manifest-empty">
-          <p>No reservations on this flight yet.</p>
+          <p>Passenger lists need a login.</p>
+          <p className="muted">
+            Log in at the <b>check-in desk</b> to see your own bookings. Full manifests are for AGENT and ADMIN accounts.
+          </p>
+        </div>
+      ) : onBoard.length === 0 ? (
+        <div className="manifest-empty">
+          <p>{scope === 'own' ? "You're not booked on this flight." : 'No reservations on this flight yet.'}</p>
           <p className="muted">
             Book one with <code>POST /reservations</code> and body{' '}
             <code>{`{"flightId": ${flight.id}, "passengerFirstName": "…", "passengerLastName": "…"}`}</code>, then Refresh.
@@ -73,7 +87,14 @@ export function Manifest({ flight, reservations }: { flight: Flight; reservation
       )}
 
       <p className="source muted">
-        Source: <code>GET /reservations</code> where <code>flight.id = {flight.id}</code>
+        {scope === 'none' ? (
+          <>Source: <code>GET /flights/{flight.id}</code> (public)</>
+        ) : (
+          <>
+            Source: <code>GET /reservations</code> where <code>flight.id = {flight.id}</code>
+            {scope === 'own' && ' (only yours: other passengers are hidden from customers)'}
+          </>
+        )}
       </p>
     </article>
   );

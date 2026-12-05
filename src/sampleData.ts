@@ -5,9 +5,9 @@ import type { AirportData, Flight, Passenger, Reservation } from './types';
 // and the UI labels it as sample data so it is never mistaken for a live response.
 
 const flights: Flight[] = [
-  [1, 'SA301', 'South African Airways', 'JNB', 'CPT', '2026-12-05', '2026-12-05T06:00:00'],
-  [2, 'SA303', 'South African Airways', 'JNB', 'CPT', '2026-12-05', '2026-12-05T08:00:00'],
-  [3, 'SA541', 'South African Airways', 'JNB', 'DUR', '2026-12-05', '2026-12-05T09:30:00'],
+  [1, 'SA301', 'SAA', 'JNB', 'CPT', '2026-12-05', '2026-12-05T06:00:00'],
+  [2, 'SA303', 'SAA', 'JNB', 'CPT', '2026-12-05', '2026-12-05T08:00:00'],
+  [3, 'SA541', 'SAA', 'JNB', 'DUR', '2026-12-05', '2026-12-05T09:30:00'],
   [4, 'FA211', 'FlySafair', 'JNB', 'CPT', '2026-12-05', '2026-12-05T07:15:00'],
   [5, '4Z851', 'Airlink', 'CPT', 'PLZ', '2026-12-05', '2026-12-05T10:45:00'],
   [6, '4Z853', 'Airlink', 'CPT', 'GRJ', '2026-12-05', '2026-12-05T12:20:00'],
