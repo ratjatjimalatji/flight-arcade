@@ -301,9 +301,9 @@ function person(skin,shirt,hair,scale,cls){
   return `<svg class="sprite ${cls||''}" viewBox="0 0 8 12" width="${8*scale}" height="${12*scale}" shape-rendering="crispEdges" aria-hidden="true">${r.map(([x,y,w,h,f])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`).join('')}</svg>`;
 }
 function bag(c){return `<svg class="sprite" viewBox="0 0 8 6" width="28" height="21" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="0" width="2" height="1" fill="#222"/><rect x="0" y="1" width="8" height="5" fill="${c}"/><rect x="0" y="5" width="8" height="1" fill="rgba(0,0,0,.3)"/></svg>`}
-const LIV={'South African Airways':'#0a4a8f','FlySafair':'#e8711a','Airlink':'#6b2c91','CemAir':'#1f8a8a'};
+const LIV={'SAA':'#0a4a8f','FlySafair':'#e8711a','Airlink':'#6b2c91','CemAir':'#1f8a8a'};
 const FLIGHTS=[
-  {id:1,no:'SA301',air:'South African Airways',from:'JNB',to:'CPT',t:'06:00',pax:2,mine:false},
+  {id:1,no:'SA301',air:'SAA',from:'JNB',to:'CPT',t:'06:00',pax:2,mine:false},
   {id:4,no:'FA211',air:'FlySafair',from:'JNB',to:'CPT',t:'07:15',pax:1,mine:true},
   {id:5,no:'4Z851',air:'Airlink',from:'CPT',to:'PLZ',t:'10:45',pax:0,mine:false},
   {id:9,no:'5Z702',air:'CemAir',from:'JNB',to:'BFN',t:'09:50',pax:1,mine:false}];
