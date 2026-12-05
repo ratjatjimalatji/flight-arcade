@@ -6,6 +6,8 @@ import { Modal } from '../components/Modal';
 import { Manifest, type Scope } from './Manifest';
 import { BookingForm } from '../components/BookingForm';
 import { FlightEditor } from '../components/FlightEditor';
+import { FlightSearch } from '../components/FlightSearch';
+import type { Logger } from '../api';
 
 /** Which window is open over the apron. `editing: null` = a new aircraft. */
 type Open =
@@ -14,8 +16,11 @@ type Open =
   | { kind: 'edit'; id: number | null }
   | null;
 
-export function Apron({ data, session, sample = false, onLogin, onShowTrips }: {
+export function Apron({ data, session, sample = false, base, log, onLogin, onShowTrips }: {
   data: AirportData;
+  /** For the public flight search. */
+  base: string;
+  log: Logger;
   session: Session | null;
   /** Sample data can't be changed, so it hides the booking and hangar buttons. */
   sample?: boolean;
@@ -23,6 +28,8 @@ export function Apron({ data, session, sample = false, onLogin, onShowTrips }: {
   onShowTrips: () => void;
 }) {
   const [open, setOpen] = useState<Open>(null);
+  /** Ids from the last GET /flights?from&to&departureDate, or null for "show every flight". */
+  const [found, setFound] = useState<{ ids: Set<number>; label: string } | null>(null);
   const close = () => setOpen(null);
   const admin = !sample && hasRole(session, 'ADMIN');
   // What GET /reservations covers for this user: everyone's (staff, sample data),
@@ -40,8 +47,9 @@ export function Apron({ data, session, sample = false, onLogin, onShowTrips }: {
     return map;
   }, [data.reservations]);
 
-  const flights = useMemo(() => [...data.flights].sort((a, b) => a.id - b.id), [data.flights]);
-  const flightOf = (id: number | null) => flights.find((f) => f.id === id) ?? null;
+  const allFlights = useMemo(() => [...data.flights].sort((a, b) => a.id - b.id), [data.flights]);
+  const flights = found ? allFlights.filter((f) => found.ids.has(f.id)) : allFlights;
+  const flightOf = (id: number | null) => allFlights.find((f) => f.id === id) ?? null;
   const selected = open?.kind === 'manifest' ? flightOf(open.id) : null;
   const booking = open?.kind === 'book' ? flightOf(open.id) : null;
   const editing = open?.kind === 'edit' ? flightOf(open.id) : null;
@@ -58,19 +66,37 @@ export function Apron({ data, session, sample = false, onLogin, onShowTrips }: {
         </p>
       </div>
 
+      {!sample && (
+        <FlightSearch
+          base={base}
+          log={log}
+          cities={allFlights.flatMap((f) => [f.departureCity, f.arrivalCity])}
+          onResults={(res, label) => setFound(res ? { ids: new Set(res.map((f) => f.id)), label } : null)}
+        />
+      )}
+      {found && (
+        <p className="toast" role="status">
+          {found.ids.size} flight{found.ids.size === 1 ? '' : 's'} for {found.label}.{' '}
+          <button className="linkish" onClick={() => setFound(null)}>Show all {allFlights.length}</button>
+        </p>
+      )}
+
       {flights.length === 0 ? (
         <div className="empty-apron">
-          <p className="screen-title">APRON IS EMPTY</p>
+          <p className="screen-title">{found ? 'NO MATCHING FLIGHTS' : 'APRON IS EMPTY'}</p>
           <p>
-            <code>GET /flights</code> returned no flights. Create one with <code>POST /flights</code> (see the README of
-            flightservices), then press Refresh.
+            {found ? (
+              <>The API answered <code>200</code> with an empty list: no flight matches all three exactly.</>
+            ) : (
+              <><code>GET /flights</code> returned no flights. {admin ? 'Add one below.' : 'An admin can add some.'}</>
+            )}
           </p>
           {admin && (
             <button className="btn primary" onClick={() => setOpen({ kind: 'edit', id: null })}>+ NEW AIRCRAFT</button>
           )}
         </div>
       ) : (
-        <div className="tarmac">
+        <div className="tarmac" data-tour="apron">
           <div className="terminal-wall" aria-hidden="true" />
           <ul className="stands">
             {flights.map((f, i) => (
@@ -88,7 +114,7 @@ export function Apron({ data, session, sample = false, onLogin, onShowTrips }: {
             ))}
             {admin && (
               <li>
-                <button className="new-stand" onClick={() => setOpen({ kind: 'edit', id: null })}>
+                <button className="new-stand" data-tour="new-aircraft" onClick={() => setOpen({ kind: 'edit', id: null })}>
                   <span className="new-stand-plus" aria-hidden="true">+</span>
                   NEW AIRCRAFT
                   <small>POST /flights</small>
@@ -191,7 +217,7 @@ function Stand({ flight, gate, pax, scope, actions, onOpen, onBook, onEdit }: {
           {actions === 'guest' ? (
             <button className="mini ghost" onClick={onBook}>LOG IN TO BOOK</button>
           ) : (
-            <button className="mini go" onClick={onBook} aria-label={`Book a seat on ${flight.flightNumber}`}>BOOK</button>
+            <button className="mini go" data-tour={gate === 1 ? 'book' : undefined} onClick={onBook} aria-label={`Book a seat on ${flight.flightNumber}`}>BOOK</button>
           )}
           {actions === 'admin' && (
             <button className="mini" onClick={onEdit} aria-label={`Edit flight ${flight.flightNumber}`}>

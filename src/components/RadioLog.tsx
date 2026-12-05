@@ -1,30 +1,45 @@
 import { useState } from 'react';
 import type { ApiLogEntry } from '../types';
 
-/** Shows every HTTP call the frontend made — handy for seeing the full-stack round trip. */
-export function RadioLog({ entries }: { entries: ApiLogEntry[] }) {
+/**
+ * Every HTTP call the frontend made. Each line opens the inspector with the
+ * request that went out and the response JSON that came back.
+ */
+export function RadioLog({ entries, onInspect }: { entries: ApiLogEntry[]; onInspect: (e: ApiLogEntry) => void }) {
   const [open, setOpen] = useState(false);
   const last = entries[0];
   return (
-    <footer className="radio">
-      <button className="radio-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        RADIO LOG {open ? '▾' : '▸'}
+    <footer className="radio" data-tour="radio-log">
+      <div className="radio-bar">
+        <button className="radio-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          RADIO LOG {open ? '▾' : '▸'}
+          {last ? (
+            <span className="radio-last">
+              <Key on={last.authed} />
+              {last.method} {last.path} <Status s={last.status} /> {last.ms}ms
+            </span>
+          ) : (
+            <span className="radio-last muted">no requests yet</span>
+          )}
+        </button>
         {last && (
-          <span className="radio-last">
-            <Key on={last.authed} />{last.method} {last.path} <Status s={last.status} /> {last.ms}ms
-          </span>
+          <button className="radio-inspect" onClick={() => onInspect(last)}>
+            INSPECT <span className="sr-only">the last request</span>
+          </button>
         )}
-        {!last && <span className="radio-last muted">no requests yet</span>}
-      </button>
+      </div>
       {open && (
         <ol className="radio-list">
           {entries.map((e) => (
             <li key={e.id}>
-              <span className="muted">{e.at.toLocaleTimeString()}</span>
-              <span><Key on={e.authed} />{e.method}</span>
-              <span className="radio-path">{e.path}</span>
-              <Status s={e.status} />
-              <span className="muted">{e.ms}ms</span>
+              <button className="radio-row" onClick={() => onInspect(e)}
+                aria-label={`${e.method} ${e.path}, status ${e.status}. Inspect request and response.`}>
+                <span className="muted">{e.at.toLocaleTimeString()}</span>
+                <span><Key on={e.authed} />{e.method}</span>
+                <span className="radio-path">{e.path}</span>
+                <Status s={e.status} />
+                <span className="muted">{e.ms}ms</span>
+              </button>
             </li>
           ))}
         </ol>

@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useState } from 'react';
-import { ApiError, type ApiCtx } from './api';
+import { ApiError, type ApiCtx, type Logger, type Method } from './api';
+import { describe } from './errors';
+import type { Exchange } from './types';
 
 /** What every write needs: who is logged in, how to reload, and what to do on a 401. */
 export interface Crew {
@@ -19,12 +21,17 @@ export function useCrew(): Crew | null {
 
 /**
  * Runs one write: tracks busy, turns API errors into a sentence for the screen,
- * and reloads the data afterwards so every view shows the new state.
+ * keeps the request/response pair so the form can show what was sent and what
+ * came back, and reloads the data afterwards so every view shows the new state.
  */
 export function useAction() {
   const crew = useCrew();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The raw error, for fieldErrors() to map a 400 onto the inputs. */
+  const [failure, setFailure] = useState<unknown>(null);
+  /** The last request this action sent and what came back (not the reload after it). */
+  const [exchange, setExchange] = useState<Exchange | null>(null);
 
   const run = useCallback(
     async <T,>(fn: (ctx: ApiCtx) => Promise<T>, opts: { reload?: boolean } = {}): Promise<T | undefined> => {
@@ -34,13 +41,24 @@ export function useAction() {
       }
       setBusy(true);
       setError(null);
+      setFailure(null);
+      // Tap the logger: everything fn sends still reaches the radio log, and we keep the last one.
+      let last: { method: string; path: string; exchange: Exchange } | null = null;
+      const log: Logger = (entry) => {
+        last = entry;
+        crew.ctx.log(entry);
+      };
       try {
-        const result = await fn(crew.ctx);
+        const result = await fn({ ...crew.ctx, log });
+        setExchange(last ? (last as { exchange: Exchange }).exchange : null);
         if (opts.reload !== false) await crew.reload();
         return result;
       } catch (err) {
+        const sent = last as { method: string; path: string; exchange: Exchange } | null;
+        setExchange(sent?.exchange ?? null);
         if (err instanceof ApiError && err.status === 401) crew.onUnauthorized();
-        setError(describe(err, crew.ctx.session.role));
+        setFailure(err);
+        setError(describe(err, { role: crew.ctx.session.role, method: sent?.method as Method, path: sent?.path }));
         return undefined;
       } finally {
         setBusy(false);
@@ -49,23 +67,5 @@ export function useAction() {
     [crew],
   );
 
-  return { run, busy, error, setError, crew };
-}
-
-export function describe(err: unknown, role?: string): string {
-  if (!(err instanceof ApiError)) return err instanceof Error ? err.message : String(err);
-  switch (err.status) {
-    case null:
-      return err.message;
-    case 401:
-      return 'Your boarding pass expired. Log in again.';
-    case 403:
-      return `Crew only: a ${role ?? 'guest'} pass can't do this. If an admin just changed your role, log out and back in.`;
-    case 404:
-      return err.apiMessage ?? 'Not found. Someone may have removed it; the data has been refreshed.';
-    case 500:
-      return 'The API failed (500). Check the server log on EC2.';
-    default:
-      return err.apiMessage ?? err.message;
-  }
+  return { run, busy, error, setError, failure, exchange, crew };
 }

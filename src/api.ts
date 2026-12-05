@@ -1,7 +1,9 @@
 import type {
   AirportData,
   ApiLogEntry,
+  Exchange,
   Flight,
+  Health,
   Passenger,
   Reservation,
   Role,
@@ -92,7 +94,8 @@ export class ApiError extends Error {
 
 export type Logger = (entry: Omit<ApiLogEntry, 'id' | 'at'>) => void;
 
-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
 
 /**
  * One request to the API. Adds the bearer token when there is a session, sends
@@ -106,12 +109,17 @@ export async function request<T>(
   log: Logger,
   opts: { session?: Session | null; body?: unknown } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (opts.session) headers.Authorization = `Bearer ${opts.session.token}`;
+  const headers = requestHeaders(opts.session ?? null, opts.body !== undefined);
   const authed = Boolean(opts.session);
+  const sent: Exchange['request'] = {
+    method,
+    url: base + path,
+    headers: maskHeaders(headers),
+    body: opts.body === undefined ? null : maskSecrets(opts.body),
+  };
 
   const started = performance.now();
+  const ms = () => Math.round(performance.now() - started);
   let res: Response;
   try {
     res = await fetch(base + path, {
@@ -120,31 +128,80 @@ export async function request<T>(
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     });
   } catch {
-    log({ method, path, status: 'ERR', ms: Math.round(performance.now() - started), authed });
+    log({ method, path, status: 'ERR', ms: ms(), authed, exchange: { request: sent, response: null } });
     throw new ApiError(
       `No answer from ${base}. Is the app running, and is port 8080 open in the EC2 security group?`,
       null,
     );
   }
-  log({ method, path, status: res.status, ms: Math.round(performance.now() - started), authed });
+
+  // Read the body once, as text: it may be JSON, empty (204, Spring Security's 401/403) or plain text.
+  const text = await res.text();
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = text;
+    }
+  }
+  log({
+    method,
+    path,
+    status: res.status,
+    ms: ms(),
+    authed,
+    exchange: { request: sent, response: { status: res.status, statusText: res.statusText, body: maskSecrets(body) } },
+  });
 
   if (!res.ok) {
     // GlobalExceptionHandler returns { timestamp, status, error, message }
-    let apiMessage: string | null = null;
-    try {
-      const body = await res.json();
-      if (typeof body?.message === 'string') apiMessage = body.message;
-    } catch {
-      /* not JSON (Spring Security's own 401/403 answers have no body) */
-    }
+    const apiMessage =
+      body && typeof body === 'object' && typeof (body as { message?: unknown }).message === 'string'
+        ? (body as { message: string }).message
+        : null;
     let message = `${res.status}: ${apiMessage ?? res.statusText}`;
     if (res.status === 404 && !/\/flightservices$/i.test(base)) {
       message += '. The URL should end with /flightservices (the context path).';
     }
     throw new ApiError(`${method} ${base}${path} failed — ${message}`, res.status, apiMessage);
   }
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  return body as T;
+}
+
+/** The headers a request will carry. Shared by request() and the "before you send" preview. */
+export function requestHeaders(session: Session | null, hasBody: boolean): Record<string, string> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (hasBody) headers['Content-Type'] = 'application/json';
+  if (session) headers.Authorization = `Bearer ${session.token}`;
+  return headers;
+}
+
+/** "Bearer eyJhbGciOiJIUzI1NiJ9.eyJ…" → "Bearer eyJhbGciOi…Xk9q (JWT, 412 chars)": enough to recognise, not to reuse. */
+export function maskToken(token: string): string {
+  if (token.length <= 20) return '••••••';
+  return `${token.slice(0, 10)}…${token.slice(-4)} (${token.split('.').length === 3 ? 'JWT, ' : ''}${token.length} chars)`;
+}
+
+export function maskHeaders(headers: Record<string, string>): Record<string, string> {
+  const out = { ...headers };
+  if (out.Authorization) out.Authorization = `Bearer ${maskToken(out.Authorization.replace(/^Bearer /, ''))}`;
+  return out;
+}
+
+const SECRET_KEYS = new Set(['password', 'cardNumber', 'securityCode']);
+
+/** Copies `value` with passwords, card details and tokens masked, so the inspector never displays them in full. */
+export function maskSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(maskSecrets);
+  if (!value || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (SECRET_KEYS.has(k) && typeof v === 'string') out[k] = v ? '•'.repeat(Math.min(v.length, 12)) : v;
+    else if (k === 'accessToken' && typeof v === 'string') out[k] = maskToken(v);
+    else out[k] = maskSecrets(v);
+  }
+  return out;
 }
 
 /**
@@ -249,5 +306,43 @@ export const changeRole = ({ base, session, log }: Ctx, username: string, role: 
     session,
     body: { role },
   });
+
+// ---------------------------------------------------------------------------
+// Endpoints added in flightservices feature/13-jwt-login (or not used by the UI before).
+
+/** Public. GET /flights?from=JNB&to=CPT&departureDate=2026-12-05. The API wants all three, or none (400). */
+export function searchPath(q: { from: string; to: string; departureDate: string }): string {
+  const params = new URLSearchParams({ from: q.from, to: q.to, departureDate: q.departureDate });
+  return `/flights?${params}`;
+}
+export const searchFlights = (base: string, log: Logger, q: { from: string; to: string; departureDate: string }) =>
+  request<Flight[]>(base, 'GET', searchPath(q), log);
+
+/** Public. Spring Boot Actuator: {"status":"UP"} when the app and its database answer. */
+export const health = (base: string, log: Logger) => request<Health>(base, 'GET', '/actuator/health', log);
+
+/** Body of POST /passengers and PUT /passengers/{id} (PUT replaces every field). */
+export interface PassengerInput {
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  email: string | null;
+  phone: string | null;
+}
+
+/** AGENT. A passenger without a booking (and without an owner: only POST /reservations sets one). */
+export const createPassenger = ({ base, session, log }: Ctx, body: PassengerInput) =>
+  request<Passenger>(base, 'POST', '/passengers', log, { session, body });
+
+/** AGENT. Replaces every field: send the unchanged ones too, or they become null. */
+export const updatePassenger = ({ base, session, log }: Ctx, id: number, body: PassengerInput) =>
+  request<Passenger>(base, 'PUT', `/passengers/${id}`, log, { session, body });
+
+/**
+ * CUSTOMER and up. Staff can open any reservation; a customer only their own.
+ * Someone else's reservation answers 404, exactly like one that doesn't exist.
+ */
+export const getReservation = ({ base, session, log }: Ctx, id: number) =>
+  request<Reservation>(base, 'GET', `/reservations/${id}`, log, { session });
 
 export type { Ctx as ApiCtx };

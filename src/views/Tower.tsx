@@ -4,12 +4,14 @@ import { useAction } from '../crew';
 import { PersonSprite } from '../sprites';
 import { lookFor } from '../look';
 import type { Role } from '../types';
+import { ExchangeView, RequestPreview } from '../components/HttpView';
 
 const ROLES: Role[] = ['CUSTOMER', 'AGENT', 'ADMIN'];
 
 /** ADMIN control tower: GET /admin/users and PUT /admin/users/{username}/role. */
 export function Tower() {
-  const { run, busy, error, crew } = useAction();
+  const { run, busy, error, exchange, crew } = useAction();
+  const [preview, setPreview] = useState<{ username: string; role: Role } | null>(null);
   const [users, setUsers] = useState<UserSummary[] | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const me = crew?.ctx.session.username;
@@ -25,6 +27,7 @@ export function Tower() {
 
   const setRole = async (u: UserSummary, role: Role) => {
     setDone(null);
+    setPreview({ username: u.username, role });
     const updated = await run((ctx) => changeRole(ctx, u.username, role), { reload: false });
     if (updated) {
       setUsers((list) => list?.map((x) => (x.username === updated.username ? updated : x)) ?? null);
@@ -45,11 +48,16 @@ export function Tower() {
 
       {done && <p className="toast" role="status">✔ {done}</p>}
       {error && <p className="desk-error" role="alert">{error}</p>}
+      {preview && crew && (
+        <RequestPreview base={crew.ctx.base} method="PUT" path={`/admin/users/${encodeURIComponent(preview.username)}/role`}
+          session={crew.ctx.session} body={{ role: preview.role }} open={false} />
+      )}
+      {exchange && preview && <ExchangeView exchange={exchange} role={crew?.ctx.session.role} compact />}
 
       {users == null ? (
         !error && <p className="blink">CALLING THE ROSTER…</p>
       ) : (
-        <div className="scroll">
+        <div className="scroll" data-tour="roster">
           <table className="pax-table roster">
             <caption className="sr-only">Users and their roles</caption>
             <thead>

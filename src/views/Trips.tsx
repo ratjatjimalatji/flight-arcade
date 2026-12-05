@@ -1,6 +1,7 @@
 import type { AirportData, Session } from '../types';
 import { hasRole } from '../types';
 import { BoardingPass } from '../components/BoardingPass';
+import { ReservationLookup } from '../components/ReservationLookup';
 
 /**
  * GET /reservations as boarding passes. Customers get only their own from the
@@ -26,6 +27,8 @@ export function Trips({ data, session, onBrowse }: { data: AirportData; session:
           {waiting > 0 && <span className="warn">{waiting} not checked in yet.</span>}
         </p>
       </div>
+
+      <ReservationLookup />
 
       {passes.length === 0 ? (
         <div className="empty-apron">

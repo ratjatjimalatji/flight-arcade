@@ -1,10 +1,18 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { deleteFlight, saveFlight, type FlightInput } from '../api';
 import { useAction } from '../crew';
 import { PlaneSprite } from '../sprites';
 import { liveryFor } from '../look';
 import type { Flight } from '../types';
 import { Field } from './BookingForm';
+import { fieldErrors, focusFirstError } from '../errors';
+import { ExchangeView, RequestPreview } from './HttpView';
+
+/** API field name → this form's field. */
+const ALIASES = {
+  flightNumber: 'number', operatingAirlines: 'airline', departureCity: 'from',
+  arrivalCity: 'to', dateOfDeparture: 'date', estimatedDepartureTime: 'time',
+};
 
 /** Every text field on Flight is @NotBlank @Size(max = 20). */
 const MAX = 20;
@@ -19,16 +27,40 @@ export function FlightEditor({ flight, reservations, onDone }: {
   reservations: number;
   onDone: () => void;
 }) {
-  const { run, busy, error } = useAction();
+  const { run, busy, error, failure, exchange, crew } = useAction();
   const [form, setForm] = useState(() => toForm(flight));
+  const [checked, setChecked] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const id = useId();
-  const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: keyof typeof form) => (v: string) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    if (checked[k]) {
+      setChecked((c) => {
+        const next = { ...c };
+        delete next[k];
+        return next;
+      });
+    }
+  };
+  const errs: Record<string, string> = { ...fieldErrors(failure, ALIASES), ...checked };
+  const body = toInput(form);
+  const method = flight ? 'PUT' : 'POST';
+  const path = flight ? `/flights/${flight.id}` : '/flights';
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const saved = await run((ctx) => saveFlight(ctx, flight?.id ?? null, toInput(form)));
+    // Same rules as the Flight entity: @NotBlank @Size(max = 20) on the text, @NotNull on the date.
+    const c: Record<string, string> = {};
+    const need: [keyof typeof form, string][] = [['number', 'flight number'], ['airline', 'airline'], ['from', 'departure city'], ['to', 'arrival city']];
+    for (const [k, what] of need) if (!form[k].trim()) c[k] = `Enter the ${what}.`;
+    if (!form.date) c.date = 'Pick the date.';
+    if (!c.from && !c.to && body.departureCity === body.arrivalCity) c.to = 'Arrival must differ from departure.';
+    setChecked(c);
+    if (Object.keys(c).length) return requestAnimationFrame(() => focusFirstError(formRef.current));
+    const saved = await run((ctx) => saveFlight(ctx, flight?.id ?? null, body));
     if (saved) onDone();
+    else requestAnimationFrame(() => focusFirstError(formRef.current));
   };
 
   const remove = async () => {
@@ -40,7 +72,7 @@ export function FlightEditor({ flight, reservations, onDone }: {
   };
 
   return (
-    <form className="hangar" onSubmit={submit}>
+    <form ref={formRef} className="hangar" onSubmit={submit} noValidate>
       <p className="eyebrow">HANGAR · {flight ? `PUT /flights/${flight.id}` : 'POST /flights'}</p>
       <h2 id="hangar-title">{flight ? `EDIT TAIL ${flight.id}` : 'NEW AIRCRAFT'}</h2>
       <div className="hangar-preview">
@@ -48,14 +80,16 @@ export function FlightEditor({ flight, reservations, onDone }: {
         <span className="muted">{form.airline || 'Airline'} livery{flight ? '' : ' · the API picks the tail number'}</span>
       </div>
       <div className="two">
-        <Field id={`${id}-n`} label="Flight number *" value={form.number} onChange={set('number')} max={MAX} required placeholder="FA215" />
-        <Field id={`${id}-a`} label="Airline *" value={form.airline} onChange={set('airline')} max={MAX} required placeholder="FlySafair" />
-        <Field id={`${id}-f`} label="From *" value={form.from} onChange={set('from')} max={MAX} required placeholder="JNB" />
-        <Field id={`${id}-t`} label="To *" value={form.to} onChange={set('to')} max={MAX} required placeholder="PLZ" />
-        <Field id={`${id}-d`} label="Date *" type="date" value={form.date} onChange={set('date')} required />
-        <Field id={`${id}-e`} label="Departure time" type="time" value={form.time} onChange={set('time')} />
+        <Field id={`${id}-number`} label="Flight number *" value={form.number} onChange={set('number')} error={errs.number} max={MAX} placeholder="FA215" />
+        <Field id={`${id}-airline`} label="Airline *" value={form.airline} onChange={set('airline')} error={errs.airline} max={MAX} placeholder="FlySafair" />
+        <Field id={`${id}-from`} label="From *" value={form.from} onChange={set('from')} error={errs.from} max={MAX} placeholder="JNB" />
+        <Field id={`${id}-to`} label="To *" value={form.to} onChange={set('to')} error={errs.to} max={MAX} placeholder="PLZ" />
+        <Field id={`${id}-date`} label="Date *" type="date" value={form.date} onChange={set('date')} error={errs.date} />
+        <Field id={`${id}-time`} label="Departure time" type="time" value={form.time} onChange={set('time')} error={errs.time} />
       </div>
+      {crew && <RequestPreview base={crew.ctx.base} method={method} path={path} session={crew.ctx.session} body={body} open={false} />}
       {error && <p className="desk-error" role="alert">{error}</p>}
+      {exchange && error && <ExchangeView exchange={exchange} role={crew?.ctx.session.role} compact />}
       {confirmDelete && flight && (
         <div className="confirm" role="alertdialog" aria-label={`Scrap flight ${flight.flightNumber}?`}>
           <b>SCRAP {flight.flightNumber}?</b>

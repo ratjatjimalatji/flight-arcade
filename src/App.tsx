@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, loadAirport, loadApiBase, loadSession, normaliseBase, saveApiBase, saveSession } from './api';
+import { ApiError, health, loadAirport, loadApiBase, loadSession, normaliseBase, saveApiBase, saveSession } from './api';
 import { SAMPLE_DATA } from './sampleData';
 import { hasRole, type AirportData, type ApiLogEntry, type Role, type Session } from './types';
 import { CrewContext, type Crew } from './crew';
@@ -12,8 +12,10 @@ import { RadioLog } from './components/RadioLog';
 import { CheckInDesk } from './components/CheckInDesk';
 import { CrewBadge } from './components/CrewBadge';
 import { Modal } from './components/Modal';
+import { ExchangeView } from './components/HttpView';
+import { GuideMenu, TourGuide } from './components/TourGuide';
+import { markSeen, seenTours, TOURS, type Tour, type View } from './tours';
 
-type View = 'apron' | 'trips' | 'terminal' | 'tower';
 export type Source = 'live' | 'sample';
 
 type State =
@@ -37,6 +39,10 @@ export default function App() {
   const [log, setLog] = useState<ApiLogEntry[]>([]);
   const [desk, setDesk] = useState<{ open: boolean; notice: string | null }>({ open: false, notice: null });
   const nextLogId = useRef(1);
+  const [inspecting, setInspecting] = useState<ApiLogEntry | null>(null);
+  const [healthStatus, setHealthStatus] = useState<string | null>(null);
+  const [tour, setTour] = useState<Tour | null>(null);
+  const [seen, setSeen] = useState(seenTours);
 
   const addLog = useCallback((e: Omit<ApiLogEntry, 'id' | 'at'>) => {
     setLog((prev) => [{ ...e, id: nextLogId.current++, at: new Date() }, ...prev].slice(0, 30));
@@ -56,7 +62,15 @@ export default function App() {
   /** `quiet` keeps the current screen up while reloading (after a write). */
   const refresh = useCallback(
     async (base: string, s: Session | null, quiet = false) => {
-      if (!quiet) setState({ kind: 'loading' });
+      if (!quiet) {
+        setState({ kind: 'loading' });
+        // Public and independent of the data: a 404 means an older build without Actuator.
+        setHealthStatus(null);
+        health(base, addLog).then(
+          (h) => setHealthStatus(h?.status ?? '?'),
+          (err) => setHealthStatus(err instanceof ApiError && err.status ? String(err.status) : 'DOWN'),
+        );
+      }
       try {
         const data = await loadAirport(base, s, addLog);
         setState({ kind: 'ready', data, source: 'live', loadedAt: new Date() });
@@ -104,6 +118,23 @@ export default function App() {
 
   const openDesk = () => setDesk({ open: true, notice: null });
 
+  const canRun = (t: Tour) => t.role == null || hasRole(session, t.role);
+  const startTour = (t: Tour) => {
+    setInspecting(null);
+    setTour(t);
+  };
+  // Offer the most specific tour this user hasn't seen: their role's, else the guest one.
+  const offer = session
+    ? TOURS.filter((t) => t.role && hasRole(session, t.role) && !seen.has(t.id) && t.id !== 'jwt').pop() ??
+      (!seen.has('jwt') ? TOURS.find((t) => t.id === 'jwt') : undefined)
+    : !seen.has('guest')
+      ? TOURS.find((t) => t.id === 'guest')
+      : undefined;
+  const dismiss = (id: Tour['id']) => {
+    markSeen(id);
+    setSeen(seenTours());
+  };
+
   return (
     <CrewContext.Provider value={crew}>
       <div className="app">
@@ -115,7 +146,7 @@ export default function App() {
               <p className="brand-sub">Ground control for your Spring Boot API</p>
             </div>
           </div>
-          <nav className="signs" aria-label="Airport areas">
+          <nav className="signs" aria-label="Airport areas" data-tour="signs">
             {AREAS.map(({ view: v, label, api, min }) => {
               // Guests don't get a trips sign at all: they have no trips.
               if (v === 'trips' && !session) return null;
@@ -124,6 +155,7 @@ export default function App() {
               return (
                 <button
                   key={v}
+                  data-tour={`${v}-sign`}
                   className={`sign${ok ? '' : ' locked'}`}
                   aria-pressed={shown === v}
                   aria-disabled={!ok}
@@ -149,7 +181,7 @@ export default function App() {
               onExpired={expire}
             />
           ) : (
-            <button className="desk-btn" onClick={openDesk}>CHECK-IN DESK</button>
+            <button className="desk-btn" data-tour="desk" onClick={openDesk}>CHECK-IN DESK</button>
           )}
         </header>
 
@@ -159,7 +191,20 @@ export default function App() {
           loadedAt={state.kind === 'ready' ? state.loadedAt : null}
           onSubmit={changeBase}
           onRefresh={() => refresh(apiBase, session)}
+          health={healthStatus}
+          extra={<GuideMenu tours={TOURS} canRun={canRun} onStart={startTour} />}
         />
+
+        {offer && !tour && state.kind === 'ready' && !sample && (
+          <div className="tour-offer" role="status">
+            <span>
+              {session ? `New ${session.role} features here.` : 'New here?'} Take the {offer.steps.length}-step tour:{' '}
+              <b>{offer.title}</b>
+            </span>
+            <button className="btn primary" onClick={() => startTour(offer)}>START</button>
+            <button className="btn ghost" onClick={() => dismiss(offer.id)}>No thanks</button>
+          </div>
+        )}
 
         <main className="stage">
           {state.kind === 'loading' && (
@@ -199,6 +244,8 @@ export default function App() {
               data={state.data}
               session={sample ? null : session}
               sample={sample}
+              base={apiBase}
+              log={addLog}
               onLogin={openDesk}
               onShowTrips={() => setView('trips')}
             />
@@ -210,7 +257,30 @@ export default function App() {
           {state.kind === 'ready' && shown === 'tower' && <Tower />}
         </main>
 
-        <RadioLog entries={log} />
+        <RadioLog entries={log} onInspect={setInspecting} />
+
+        <Modal open={inspecting != null} onClose={() => setInspecting(null)} labelledBy="inspect-title">
+          {inspecting && (
+            <article className="inspector">
+              <p className="eyebrow">REQUEST INSPECTOR · {inspecting.at.toLocaleTimeString()} · {inspecting.ms}ms</p>
+              <h2 id="inspect-title">
+                {inspecting.method} {inspecting.path}
+              </h2>
+              <ExchangeView exchange={inspecting.exchange} role={session?.role} />
+            </article>
+          )}
+        </Modal>
+
+        {tour && (
+          <TourGuide
+            tour={tour}
+            onView={setView}
+            onClose={() => {
+              dismiss(tour.id);
+              setTour(null);
+            }}
+          />
+        )}
 
         <Modal open={desk.open} onClose={() => setDesk({ open: false, notice: null })} labelledBy="desk-title">
           <CheckInDesk

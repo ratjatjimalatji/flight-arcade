@@ -4,6 +4,7 @@ import { useAction } from '../crew';
 import { BagSprite } from '../sprites';
 import { bagColor, formatTime, fullName, liveryFor } from '../look';
 import { hasRole, type Reservation } from '../types';
+import { ExchangeView } from './HttpView';
 
 const MAX_BAGS = 9;
 
@@ -13,7 +14,7 @@ const MAX_BAGS = 9;
  * get a cancel button with an in-place confirmation.
  */
 export function BoardingPass({ reservation: r, readOnly = false }: { reservation: Reservation; readOnly?: boolean }) {
-  const { run, busy, error, crew } = useAction();
+  const { run, busy, error, exchange, crew } = useAction();
   const [confirming, setConfirming] = useState(false);
   const f = r.flight;
   const p = r.passenger;
@@ -58,6 +59,7 @@ export function BoardingPass({ reservation: r, readOnly = false }: { reservation
           </span>
         </div>
         {error && <p className="pass-error" role="alert">{error}</p>}
+        {error && exchange && <ExchangeView exchange={exchange} role={crew?.ctx.session.role} compact />}
         {confirming && (
           <div className="confirm" role="alertdialog" aria-label={`Cancel reservation ${r.id}?`}>
             <b>CANCEL RESERVATION #{r.id}?</b>
@@ -77,7 +79,7 @@ export function BoardingPass({ reservation: r, readOnly = false }: { reservation
         {r.checkedIn ? (
           <span className="stamp">CHECKED IN</span>
         ) : canEdit ? (
-          <button className="mini go" disabled={busy} onClick={() => run((ctx) => updateReservation(ctx, r.id, { checkedIn: true }))}>
+          <button className="mini go" data-tour="check-in" disabled={busy} onClick={() => run((ctx) => updateReservation(ctx, r.id, { checkedIn: true }))}>
             CHECK IN
           </button>
         ) : (

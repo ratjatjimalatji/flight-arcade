@@ -46,6 +46,30 @@ export interface ApiLogEntry {
   at: Date;
   /** Sent with an Authorization: Bearer token. */
   authed: boolean;
+  /** What went out and what came back, for the request inspector. Secrets are masked. */
+  exchange: Exchange;
+}
+
+/** One HTTP round trip as the inspector shows it. Passwords and tokens are masked before they get here. */
+export interface Exchange {
+  request: {
+    method: string;
+    url: string;
+    headers: Record<string, string>;
+    body: unknown;
+  };
+  /** null when the request never got an answer (server down, CORS, wrong address). */
+  response: {
+    status: number;
+    statusText: string;
+    /** Parsed JSON, the raw text if it wasn't JSON, or null for an empty body (e.g. 204, or Spring Security's 401/403). */
+    body: unknown;
+  } | null;
+}
+
+/** GET /actuator/health */
+export interface Health {
+  status: string;
 }
 
 /** Each role can do everything the roles before it can (CUSTOMER < AGENT < ADMIN). */

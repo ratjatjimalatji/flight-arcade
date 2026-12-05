@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { Session } from '../types';
 import { PersonSprite } from '../sprites';
 import { lookFor } from '../look';
+import { Modal } from './Modal';
+import { TokenCard } from './TokenCard';
 
 const WARN_MS = 5 * 60 * 1000;
 
@@ -12,6 +14,7 @@ export function CrewBadge({ session, onLogout, onExpired }: {
   onExpired: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
+  const [showToken, setShowToken] = useState(false);
   const left = session.expiresAt - now;
 
   useEffect(() => {
@@ -27,7 +30,7 @@ export function CrewBadge({ session, onLogout, onExpired }: {
   const secs = Math.max(0, Math.floor((left % 60000) / 1000));
 
   return (
-    <div className="badge">
+    <div className="badge" data-tour="badge">
       <PersonSprite look={lookFor(seed(session.username))} scale={2} />
       <div className="badge-who">
         <span className="badge-name">{session.username}</span>
@@ -37,7 +40,13 @@ export function CrewBadge({ session, onLogout, onExpired }: {
         <span className="sr-only">Boarding pass valid for </span>
         {mins}:{String(secs).padStart(2, '0')}
       </span>
+      <button className="badge-jwt" onClick={() => setShowToken(true)} data-tour="jwt">
+        JWT <span className="sr-only">: show what your token contains</span>
+      </button>
       <button className="badge-out" onClick={onLogout}>LOG OUT</button>
+      <Modal open={showToken} onClose={() => setShowToken(false)} labelledBy="token-title">
+        <TokenCard session={session} />
+      </Modal>
     </div>
   );
 }
