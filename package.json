@@ -8,7 +8,11 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "mock": "node mock/server.mjs"
+    "mock": "node mock/server.mjs",
+    "app": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-frontend.ps1",
+    "app:mock": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-frontend.ps1 -Mock",
+    "app:check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-frontend.ps1 -SmokeTest",
+    "app:ec2": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-flight.ps1"
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.0",

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 interface Props {
   apiBase: string;
@@ -6,6 +6,10 @@ interface Props {
   loadedAt: Date | null;
   onSubmit: (base: string) => void;
   onRefresh: () => void;
+  /** GET /actuator/health: "UP", another status, an HTTP error code, or null while unknown. */
+  health: string | null;
+  /** Rendered at the end of the bar (the GUIDE menu). */
+  extra?: ReactNode;
 }
 
 const LABEL: Record<Props['status'], string> = {
@@ -15,12 +19,13 @@ const LABEL: Record<Props['status'], string> = {
   error: 'OFFLINE',
 };
 
-export function ConnectionBar({ apiBase, status, loadedAt, onSubmit, onRefresh }: Props) {
+export function ConnectionBar({ apiBase, status, loadedAt, onSubmit, onRefresh, health, extra }: Props) {
   const [draft, setDraft] = useState(apiBase);
   useEffect(() => setDraft(apiBase), [apiBase]);
 
   return (
     <form
+      data-tour="api-bar"
       className="connection"
       onSubmit={(e) => {
         e.preventDefault();
@@ -48,6 +53,13 @@ export function ConnectionBar({ apiBase, status, loadedAt, onSubmit, onRefresh }
           <span className="muted"> · {loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
         )}
       </span>
+      {health && status !== 'sample' && (
+        <span className={`health ${health === 'UP' ? 'ok' : 'bad'}`} data-tour="health"
+          title="GET /actuator/health (public). UP means the app and its database answer.">
+          HEALTH {health}
+        </span>
+      )}
+      {extra}
     </form>
   );
 }

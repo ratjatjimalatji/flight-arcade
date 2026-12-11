@@ -46,6 +46,7 @@ const KNOWN: Record<string, string> = {
   'united airlines': '#1d6fb8',
   delta: '#9b1d32',
   'south african airways': '#0a4a8f',
+  saa: '#0a4a8f', // Flight.operatingAirlines is @Size(max = 20): the full name is 21
   flysafair: '#e8711a',
   airlink: '#6b2c91',
   cemair: '#1f8a8a',

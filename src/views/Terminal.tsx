@@ -3,6 +3,11 @@ import type { AirportData, Passenger, Reservation } from '../types';
 import { BagSprite, PersonSprite } from '../sprites';
 import { bagColor, formatTime, fullName, lookFor } from '../look';
 import { Modal } from '../components/Modal';
+import { BoardingPass } from '../components/BoardingPass';
+import { deletePassenger } from '../api';
+import { useAction, useCrew } from '../crew';
+import { PassengerForm } from '../components/PassengerForm';
+import { hasRole } from '../types';
 
 interface Traveller {
   passenger: Passenger;
@@ -14,6 +19,10 @@ type Filter = 'all' | 'none' | number;
 export function Terminal({ data }: { data: AirportData }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [openId, setOpenId] = useState<number | null>(null);
+  /** 'new' = POST /passengers, a number = PUT /passengers/{id}. */
+  const [editing, setEditing] = useState<'new' | number | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const crew = useCrew();
   const selectId = useId();
 
   // GET /passengers is the full list; GET /reservations tells us which flight
@@ -69,7 +78,14 @@ export function Terminal({ data }: { data: AirportData }) {
             <option value="none">No booking</option>
           </select>
         </div>
+        {crew && (
+          <button className="btn primary add-btn" data-tour="add-passenger" onClick={() => { setSaved(null); setEditing('new'); }}>
+            + ADD PASSENGER <small>POST /passengers</small>
+          </button>
+        )}
       </div>
+
+      {saved && <p className="toast" role="status">✔ {saved}</p>}
 
       <div className="claim">
         <div className="claim-sign">
@@ -105,12 +121,12 @@ export function Terminal({ data }: { data: AirportData }) {
           <p className="screen-title">HALL IS QUIET</p>
           <p className="muted">
             {data.passengers.length === 0
-              ? 'GET /passengers returned nobody. Book a seat with POST /reservations to create one.'
+              ? 'GET /passengers returned nobody. Use + ADD PASSENGER, or book a seat on the apron.'
               : 'Nobody matches this filter.'}
           </p>
         </div>
       ) : (
-        <ul className="hall">
+        <ul className="hall" data-tour="hall">
           {visible.map((t) => (
             <TravellerCard key={t.passenger.id} t={t} onOpen={() => setOpenId(t.passenger.id)} />
           ))}
@@ -118,7 +134,30 @@ export function Terminal({ data }: { data: AirportData }) {
       )}
 
       <Modal open={open != null} onClose={() => setOpenId(null)} labelledBy="pax-title">
-        {open && <PassengerDetail t={open} />}
+        {open && (
+          <PassengerDetail
+            t={open}
+            onEdit={() => {
+              setOpenId(null);
+              setSaved(null);
+              setEditing(open.passenger.id);
+            }}
+          />
+        )}
+      </Modal>
+
+      <Modal open={editing != null} onClose={() => setEditing(null)} labelledBy="passenger-form-title">
+        {editing != null && (
+          <PassengerForm
+            key={String(editing)}
+            passenger={editing === 'new' ? null : data.passengers.find((p) => p.id === editing) ?? null}
+            onDone={(p) => {
+              setSaved(`${editing === 'new' ? 'Added' : 'Saved'} ${p.firstName} ${p.lastName} as passenger #${p.id}.`);
+              setEditing(null);
+              if (editing === 'new') setFilter('all');
+            }}
+          />
+        )}
       </Modal>
     </section>
   );
@@ -157,7 +196,7 @@ function TravellerCard({ t, onOpen }: { t: Traveller; onOpen: () => void }) {
   );
 }
 
-function PassengerDetail({ t }: { t: Traveller }) {
+function PassengerDetail({ t, onEdit }: { t: Traveller; onEdit: () => void }) {
   const { passenger: p, reservation: r } = t;
   const bags = r?.numberOfBags ?? 0;
   return (
@@ -199,7 +238,7 @@ function PassengerDetail({ t }: { t: Traveller }) {
           ) : (
             <>
               <dt>Booking</dt>
-              <dd className="muted">No reservation — created via POST /passengers</dd>
+              <dd className="muted">No reservation (cancelled, or added with POST /passengers)</dd>
             </>
           )}
         </dl>
@@ -212,6 +251,49 @@ function PassengerDetail({ t }: { t: Traveller }) {
           )}
         </p>
       </div>
+      <StaffActions t={t} onEdit={onEdit} />
     </article>
+  );
+}
+
+/** AGENT: check in, bags and cancel on the pass. ADMIN: also delete the passenger. */
+function StaffActions({ t, onEdit }: { t: Traveller; onEdit: () => void }) {
+  const { run, busy, error, crew } = useAction();
+  const [confirming, setConfirming] = useState(false);
+  if (!crew) return null; // sample data: nothing to change
+  const admin = hasRole(crew.ctx.session, 'ADMIN');
+  const p = t.passenger;
+
+  return (
+    <div className="pax-actions">
+      {t.reservation && <BoardingPass reservation={t.reservation} />}
+      <div className="row">
+        <button className="mini" onClick={onEdit} data-tour="edit-passenger">✎ EDIT DETAILS</button>
+        <span className="muted">AGENT · PUT /passengers/{p.id}</span>
+      </div>
+      {admin && (
+        confirming ? (
+          <div className="confirm" role="alertdialog" aria-label={`Delete passenger ${fullName(p)}?`}>
+            <b>DELETE {fullName(p).toUpperCase()}?</b>
+            <span>
+              Passenger #{p.id}
+              {t.reservation ? ` and reservation #${t.reservation.id}` : ''} are removed for good.
+            </span>
+            {error && <span className="desk-error" role="alert">{error}</span>}
+            <div className="row">
+              <button className="btn danger" disabled={busy} onClick={() => run((ctx) => deletePassenger(ctx, p.id))}>
+                DELETE
+              </button>
+              <button className="btn" onClick={() => setConfirming(false)}>Keep</button>
+            </div>
+          </div>
+        ) : (
+          <div className="row">
+            <button className="mini danger" onClick={() => setConfirming(true)}>DELETE PASSENGER</button>
+            <span className="muted">ADMIN · DELETE /passengers/{p.id}</span>
+          </div>
+        )
+      )}
+    </div>
   );
 }
