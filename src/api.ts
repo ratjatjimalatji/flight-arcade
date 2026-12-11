@@ -25,6 +25,21 @@ export const DEFAULT_API_BASE: string =
   import.meta.env.VITE_API_BASE ?? 'http://localhost:8080/flightservices';
 
 export function loadApiBase(): string {
+  // ?api=<base> (used by scripts/start-flight.ps1) wins over the remembered address,
+  // so a new EC2 IP takes effect without retyping it. It is then removed from the URL.
+  try {
+    const url = new URL(window.location.href);
+    const fromUrl = url.searchParams.get('api');
+    if (fromUrl) {
+      const base = normaliseBase(fromUrl);
+      saveApiBase(base);
+      url.searchParams.delete('api');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      return base;
+    }
+  } catch {
+    /* fall through to the remembered address */
+  }
   try {
     return normaliseBase(localStorage.getItem(STORAGE_KEY) || DEFAULT_API_BASE);
   } catch {

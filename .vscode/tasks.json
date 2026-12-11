@@ -1,0 +1,38 @@
+{
+  // Terminal > Run Task... (or Ctrl+Shift+P > "Tasks: Run Task")
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Flight: start API on EC2 + frontend",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-flight.ps1",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Flight: start with a NEW EC2 address",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-flight.ps1 -Ip ${input:ec2Ip}",
+      "problemMatcher": []
+    },
+    {
+      "label": "Flight: frontend only",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-flight.ps1 -FrontendOnly",
+      "problemMatcher": []
+    },
+    {
+      "label": "Flight: stop API on EC2",
+      "type": "shell",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-flight.ps1 -Stop",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "ec2Ip",
+      "type": "promptString",
+      "description": "EC2 Public IPv4 address (EC2 console > Instances)"
+    }
+  ]
+}
