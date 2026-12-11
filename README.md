@@ -47,6 +47,13 @@ Code to read first: `src/api.ts` (all HTTP), `src/types.ts` (mirrors the JPA ent
 
 Needs Node 20+.
 
+**Quickest:** double-click `run-frontend.cmd` (or run `npm run app`). It checks the API is up and
+allows this page (CORS), starts the dev server on http://localhost:5176 and opens the browser.
+`npm run app:check` only runs the checks; `npm run app:mock` uses the local mock API;
+`start-flight.cmd` also restarts the API on EC2 over SSH first. See [Scripts](#scripts).
+
+Or by hand:
+
 ```powershell
 npm install
 npm run dev
@@ -74,6 +81,19 @@ a signed token (a JWT). Every later request carries it as `Authorization: Bearer
 - The token is kept in `sessionStorage`, so it's gone when the tab closes. When it expires, or the
   API rejects it, you're logged out and the desk opens again.
 - A role change only takes effect at that user's next login, because the role is inside the token.
+
+### Accounts on the EC2 server
+
+A shared customer account for trying the app against the live EC2 API:
+
+| Username | Password | Role | Can see |
+|---|---|---|---|
+| `customer1` | `12345678` | CUSTOMER | Flights, booking, own trips and check-in |
+
+Staff and admin logins (AGENT, ADMIN) are not published here, because they can read and change
+every passenger's details. They're kept in `ACCOUNTS.local.md` in the project folder, which is
+git-ignored and stays on the owner's machine. An admin can give any account a higher role from
+**TOWER**.
 
 ## Roles (RBAC): what each role can do
 
@@ -235,3 +255,12 @@ Notes:
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run preview` | Serve the built `dist/` |
 | `npm run mock` | Read-only mock of the API with the South African sample rows |
+| `npm run app` / `run-frontend.cmd` | Check the API (health, `GET /flights`, CORS), start the frontend and open the browser |
+| `npm run app:check` | Same checks, start the frontend, report PASS/FAIL, then stop |
+| `npm run app:mock` | Start the mock API and the frontend together |
+| `npm run app:ec2` / `start-flight.cmd` | Over SSH: start MariaDB, restart `flightservices.jar` on EC2, wait for health, then `app` |
+
+Launcher options (after `run-frontend.cmd`, or after `npm run app --`): `-Api <ip or url>` for a
+new EC2 address, `-Mock`, `-SmokeTest`, `-Port <n>`, `-NoBrowser`. `start-flight.cmd` also takes
+`-Ip <address>`, `-BackendOnly`, `-FrontendOnly` and `-Stop`. The `.cmd` files exist because
+Windows blocks `.ps1` scripts by default; they run the script with `-ExecutionPolicy Bypass`.
