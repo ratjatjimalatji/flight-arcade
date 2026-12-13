@@ -68,8 +68,16 @@ function Invoke-Remote([string]$Script) {
 # --- Stop -----------------------------------------------------------------------
 if ($Stop) {
   Write-Step 'Stopping flightservices on EC2'
+  # Stops the Docker container (deployed by CI/CD) and/or the plain jar, whichever is running.
   # [s] keeps pkill from matching (and killing) this very bash command.
-  $code = Invoke-Remote 'pkill -f "java -jar flightservice[s].jar" && echo "    stopped" || echo "    it was not running"'
+  $code = Invoke-Remote @'
+stopped=no
+if command -v docker >/dev/null && sudo docker ps -q -f name=^flightservices$ | grep -q .; then
+  sudo docker stop flightservices >/dev/null && echo "    container stopped" && stopped=yes
+fi
+pkill -f "java -jar flightservice[s].jar" && echo "    jar stopped" && stopped=yes
+[ "$stopped" = yes ] || echo "    it was not running"
+'@
   exit $code
 }
 
@@ -85,18 +93,28 @@ if [ ! -f application-local.properties ]; then
   echo "    application-local.properties is missing on EC2 (DB password and JWT_SECRET)." >&2
   exit 2
 fi
-# [s] keeps pkill from matching (and killing) this very bash command.
-pkill -f "java -jar flightservice[s].jar" && sleep 2 || true
-nohup java -jar flightservices.jar > app.log 2>&1 < /dev/null &
-for i in $(seq 1 60); do
+# Once CI/CD has deployed the Docker container, restart that; otherwise run the plain jar.
+if command -v docker >/dev/null && sudo docker container inspect flightservices >/dev/null 2>&1; then
+  MODE=container
+  # [s] keeps pkill from matching (and killing) this very bash command.
+  pkill -f "java -jar flightservice[s].jar" && sleep 2 || true
+  sudo docker restart flightservices >/dev/null
+  echo "    Running: Docker container $(sudo docker inspect --format '{{.Config.Image}}' flightservices)"
+else
+  MODE=jar
+  pkill -f "java -jar flightservice[s].jar" && sleep 2 || true
+  nohup java -jar flightservices.jar > app.log 2>&1 < /dev/null &
+  echo "    Running: flightservices.jar"
+fi
+for i in $(seq 1 90); do
   if curl -fs http://localhost:8080/flightservices/actuator/health > /dev/null 2>&1; then
     echo "    API: UP after ${i}s"
     exit 0
   fi
   sleep 1
 done
-echo "    API did not come up in 60s. Last lines of app.log:" >&2
-tail -n 25 app.log >&2
+echo "    API did not come up in 90s. Last log lines:" >&2
+if [ "$MODE" = container ]; then sudo docker logs --tail 25 flightservices >&2; else tail -n 25 app.log >&2; fi
 exit 3
 '@
   $code = Invoke-Remote $remote
