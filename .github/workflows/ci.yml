@@ -1,0 +1,50 @@
+# Every push and pull request:
+#   build      lint, type-check and production build (the same as `npm run build`)
+#   smoke-test start the mock API and the dev server with scripts/run-frontend.ps1 and check
+#              health, GET /flights, CORS and that the page uses the API (Windows, like the script)
+# Deploying dist/ to S3 is added once the AWS IAM role for this repository exists.
+name: CI
+
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'release/**', 'hotfix/**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Lint and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - name: Type-check and build
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  smoke-test:
+    name: Smoke test (mock API)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: run-frontend.ps1 -Mock -SmokeTest
+        shell: powershell
+        run: .\scripts\run-frontend.ps1 -Mock -SmokeTest -NoBrowser
